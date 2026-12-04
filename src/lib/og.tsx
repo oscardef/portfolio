@@ -17,6 +17,22 @@ import { ImageResponse } from 'next/og';
 
 export const ogSize = { width: 1200, height: 630 };
 
+// The site's own typeface, from the @fontsource package (the renderer needs the font files
+// themselves, and can't use the ones next/font serves to browsers)
+const font = (weight: 400 | 600) => ({
+  name: 'Instrument Sans',
+  weight,
+  style: 'normal' as const,
+  data: readFileSync(
+    path.join(
+      process.cwd(),
+      `node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-${weight}-normal.woff`
+    )
+  ),
+});
+export const ogFonts = () => [font(400), font(600)];
+export const ogFontFamily = 'Instrument Sans';
+
 // A file under public/ as a data URI (the renderer can't fetch local files)
 function asDataUri(publicPath: string): string {
   const file = readFileSync(path.join(process.cwd(), 'public', publicPath));
@@ -26,6 +42,52 @@ function asDataUri(publicPath: string): string {
       ? 'image/jpeg'
       : 'image/png';
   return `data:${type};base64,${file.toString('base64')}`;
+}
+
+// Width and height of a PNG or JPEG, read from its header
+function sizeOf(publicPath: string): { width: number; height: number } {
+  const file = readFileSync(path.join(process.cwd(), 'public', publicPath));
+  if (file[0] === 0x89) return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
+  // JPEG: walk the segments to the frame header
+  for (let i = 2; i + 9 < file.length; i += 2 + file.readUInt16BE(i + 2)) {
+    const marker = file[i + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { height: file.readUInt16BE(i + 5), width: file.readUInt16BE(i + 7) };
+    }
+  }
+  throw new Error(`Can't read the size of ${publicPath}`);
+}
+
+// The side of the square a project's picture is shown in
+const FRAME = 420;
+
+/**
+ * A picture filling the square frame, cropped to its top left or its middle.
+ * Sized and offset by hand: the renderer ignores `object-position` and always
+ * crops to the middle, which cut screenshots off mid-word.
+ */
+function framed(publicPath: string, focus: 'left top' | 'center') {
+  const { width, height } = sizeOf(publicPath);
+  const scale = FRAME / Math.min(width, height);
+  const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
+  const centred = focus === 'center';
+  return (
+    <div
+      style={{ display: 'flex', width: FRAME, height: FRAME, borderRadius: 28, overflow: 'hidden' }}
+    >
+      <img
+        src={asDataUri(publicPath)}
+        alt=""
+        width={w}
+        height={h}
+        style={{
+          flexShrink: 0,
+          marginLeft: centred ? -(w - FRAME) / 2 : 0,
+          marginTop: centred ? -(h - FRAME) / 2 : 0,
+        }}
+      />
+    </div>
+  );
 }
 
 const cut = (text: string, max: number) =>
@@ -71,7 +133,7 @@ export function ogCard({
         padding: '0 72px',
         background: 'radial-gradient(circle at 80% 30%, #1d2547 0%, #0c1220 58%)',
         color: '#eef2f8',
-        fontFamily: 'sans-serif',
+        fontFamily: ogFontFamily,
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', width: 600 }}>
@@ -81,14 +143,21 @@ export function ogCard({
         <div
           style={{
             fontSize: titleSize,
+            display: 'flex',
+            flexWrap: 'wrap',
+            columnGap: '0.24em',
             fontWeight: 600,
             lineHeight: 1.04,
             letterSpacing: '-0.03em',
             marginTop: 18,
           }}
         >
-          {/* A hyphenated word stays whole ("Fine-Tuning", not "Fine-" and "Tuning") */}
-          {title.replace(/-/g, '\u2011')}
+          {/* Word by word, so a hyphenated word stays whole ("Fine-Tuning", not "Fine-" and "Tuning") */}
+          {title.split(/\s+/).map((word, i) => (
+            <span key={i} style={{ whiteSpace: 'nowrap' }}>
+              {word}
+            </span>
+          ))}
         </div>
         {subtitle && (
           <div style={{ fontSize: 42, lineHeight: 1.18, marginTop: 18, color: '#eef2f8' }}>
@@ -125,13 +194,7 @@ export function ogCard({
             boxShadow: '0 30px 90px -20px rgba(109, 114, 246, 0.55)',
           }}
         >
-          <img
-            src={asDataUri(picture)}
-            alt=""
-            width={420}
-            height={420}
-            style={{ borderRadius: 28, objectFit: 'cover', objectPosition: pictureFocus }}
-          />
+          {framed(picture, pictureFocus)}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -171,6 +234,6 @@ export function ogCard({
         </div>
       )}
     </div>,
-    { ...ogSize }
+    { ...ogSize, fonts: ogFonts() }
   );
 }

@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image, { getImageProps } from 'next/image';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, Github, Linkedin, Mail, MapPin, type LucideIcon } from 'lucide-react';
@@ -97,6 +97,14 @@ const contacts: { label: string; value: string; href: string; icon: LucideIcon }
   { label: 'GitHub', value: siteConfig.links.github.replace(/^https:\/\//, ''), href: siteConfig.links.github, icon: Github },
 ];
 
+// The portrait is in the page twice: a small round one up to 1024 px, the large one beside
+// the text from there. Each is preloaded only where it shows, so a phone doesn't fetch the
+// large one; the images themselves load lazily, which a hidden image never does.
+const PORTRAIT_SMALL = '96px';
+const PORTRAIT_LARGE = '(max-width: 1280px) 22rem, 26rem';
+const portraitSrcSet = (sizes: string, quality?: number) =>
+  getImageProps({ src: '/images/portrait.jpg', alt: '', fill: true, sizes, quality }).props.srcSet;
+
 export default async function HomePage() {
   const [{ chapters }, projects, roles] = await Promise.all([getJourney(), getProjectItems(), getExperienceItems()]);
   const featured = projects.filter((p) => p.featured);
@@ -120,6 +128,22 @@ export default async function HomePage() {
           mainEntity: person,
         })}
       />
+      <link
+        rel="preload"
+        as="image"
+        imageSrcSet={portraitSrcSet(PORTRAIT_SMALL)}
+        imageSizes={PORTRAIT_SMALL}
+        media="(max-width: 1023.98px)"
+        fetchPriority="high"
+      />
+      <link
+        rel="preload"
+        as="image"
+        imageSrcSet={portraitSrcSet(PORTRAIT_LARGE, 90)}
+        imageSizes={PORTRAIT_LARGE}
+        media="(min-width: 1024px)"
+        fetchPriority="high"
+      />
       {/* ── Hero: exactly the first screen, logos at its foot, nothing of the next section showing ── */}
       <section
         id="top"
@@ -134,7 +158,7 @@ export default async function HomePage() {
         <div className="container-page relative grid flex-1 content-center items-center gap-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:gap-16">
           <div>
             <div className="relative mb-8 size-24 overflow-hidden rounded-full bg-bg-card ring-1 ring-border-hover lg:hidden">
-              <Image src="/images/portrait.jpg" alt="Oscar de Francesca" fill priority sizes="96px" className="object-cover" />
+              <Image src="/images/portrait.jpg" alt="Oscar de Francesca" fill loading="lazy" sizes={PORTRAIT_SMALL} className="object-cover" />
             </div>
             <p className="mb-5 flex items-center gap-2 text-sm font-medium text-accent-light">
               <MapPin size={15} aria-hidden="true" />
@@ -185,8 +209,8 @@ export default async function HomePage() {
                 alt="Oscar de Francesca"
                 fill
                 quality={90}
-                priority
-                sizes="(max-width: 1280px) 22rem, 26rem"
+                loading="lazy"
+                sizes={PORTRAIT_LARGE}
                 className="object-cover"
               />
               {/* A hairline inside the edge, so the photo sits in the page instead of on it */}

@@ -142,6 +142,41 @@ export function webPage({
   };
 }
 
+/** A page that lists others (all projects, all roles), in the order it shows them */
+export function collectionPage({
+  path,
+  name,
+  description,
+  items,
+}: {
+  path: string;
+  name: string;
+  description: string;
+  items: { name: string; path: string }[];
+}) {
+  const url = `${siteConfig.url}${path}`;
+  return {
+    '@type': 'CollectionPage',
+    '@id': url,
+    url,
+    name,
+    description,
+    inLanguage: 'en',
+    isPartOf: { '@id': WEBSITE_ID },
+    about: { '@id': PERSON_ID },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: items.length,
+      itemListElement: items.map((item, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: item.name,
+        url: `${siteConfig.url}${item.path}`,
+      })),
+    },
+  };
+}
+
 export function graph(...nodes: object[]) {
   return { '@context': 'https://schema.org', '@graph': nodes };
 }

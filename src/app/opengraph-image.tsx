@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import path from 'path';
 import { ImageResponse } from 'next/og';
+import { ogFontFamily, ogFonts } from '@/lib/og';
 
 export const alt = 'Oscar de Francesca, software engineer';
 export const size = { width: 1200, height: 630 };
@@ -24,7 +25,7 @@ export default function Image() {
           padding: '0 80px',
           background: 'radial-gradient(circle at 78% 30%, #1d2547 0%, #0c1220 55%)',
           color: '#eef2f8',
-          fontFamily: 'sans-serif',
+          fontFamily: ogFontFamily,
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 620 }}>
@@ -59,6 +60,6 @@ export default function Image() {
         </div>
       </div>
     ),
-    { ...size }
+    { ...size, fonts: ogFonts() }
   );
 }

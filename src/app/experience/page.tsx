@@ -3,14 +3,12 @@ import { RoleCard, StudyCard } from '@/components/cards';
 import { getExperienceItems, getStudyItems, type JourneyItem } from '@/lib/journey';
 import { pageMetadata } from '@/lib/metadata';
 import { JsonLd } from '@/components/json-ld';
-import { breadcrumbs, graph } from '@/lib/structured-data';
+import { breadcrumbs, collectionPage, graph } from '@/lib/structured-data';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Experience',
-  description:
-    'Oscar de Francesca’s experience: software engineering at Bloomberg and ASML, research at ETH Zurich, and degrees from EPFL and the University of Groningen.',
-  path: '/experience',
-});
+const description =
+  'Oscar de Francesca’s experience: software engineering at Bloomberg and ASML, research at ETH Zurich, and degrees from EPFL and the University of Groningen.';
+
+export const metadata: Metadata = pageMetadata({ title: 'Experience', description, path: '/experience' });
 
 function Group({ title, items, children }: { title: string; items: JourneyItem[]; children?: React.ReactNode }) {
   if (items.length === 0 && !children) return null;
@@ -38,7 +36,17 @@ export default async function ExperiencePage() {
 
   return (
     <div className="container-page pb-20 pt-24 md:pb-24 md:pt-28">
-      <JsonLd data={graph(breadcrumbs([{ name: 'Experience', path: '/experience' }]))} />
+      <JsonLd
+        data={graph(
+          breadcrumbs([{ name: 'Experience', path: '/experience' }]),
+          collectionPage({
+            path: '/experience',
+            name: 'Experience of Oscar de Francesca',
+            description,
+            items: roles.map((role) => ({ name: `${role.detail}, ${role.name}`, path: role.href! })),
+          })
+        )}
+      />
       <h1 className="text-5xl font-semibold tracking-tight sm:text-6xl">Experience</h1>
       <p className="mt-5 max-w-[58ch] text-lg leading-relaxed text-text-secondary">
         Where I’ve worked, researched, taught and studied, newest first. Open any role for the full story.
