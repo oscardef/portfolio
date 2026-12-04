@@ -216,6 +216,32 @@ const rawTravelData: TravelEntry[] = [
   { place: 'Stockholm',       country: 'Sweden',        startDate: '2026-06-19', endDate: '2026-06-28',  purpose: 'travel', notes: 'Midsummer' },
   { place: 'Madrid',          country: 'Spain',         startDate: '2026-07-13', endDate: '2026-07-16',  purpose: 'travel' },
   { place: 'Rigi',            country: 'Switzerland',   startDate: '2026-07-28',                          purpose: 'travel', notes: 'Hiked Rigi' },
+  // From London, during the placement (the year is known, the days are not)
+  { place: 'Oxford',          country: 'United Kingdom', startDate: '2026',                               purpose: 'travel', notes: 'Road trip from London with Alina' },
+  { place: 'Cotswolds',       country: 'United Kingdom', startDate: '2026',                               purpose: 'travel', notes: 'Road trip from London with Alina; the marker is on Bourton-on-the-Water' },
+  { place: 'Richmond',        country: 'United Kingdom', startDate: '2026',                               purpose: 'travel', notes: 'Day trip from London' },
+  { place: 'Dover',           country: 'United Kingdom', startDate: '2026',                               purpose: 'travel', notes: 'Hiked along the white cliffs' },
+  // Around Basel
+  { place: 'Saint-Louis',     country: 'France',        startDate: '2026-10',                             purpose: 'travel', notes: 'A week here when first moving to Basel' },
+  { place: 'Weil am Rhein',   country: 'Germany',       startDate: '2026-10',                             purpose: 'travel', notes: 'Grocery runs from Basel' },
+  { place: 'Colmar',          country: 'France',        startDate: '2026-11-28', endDate: '2026-11-29',  purpose: 'travel', notes: 'Christmas markets' },
+  { place: 'Strasbourg',      country: 'France',        startDate: '2026-11-28', endDate: '2026-11-29',  purpose: 'travel', notes: 'Christmas markets' },
+
+  // ── From memory (added Dec 2026) ──
+  // Each is dated to the trip it belonged to where there was one. Where only the
+  // period is known, the year is a guess inside that period and says so.
+  { place: 'Epalinges',       country: 'Switzerland',   startDate: '2024',       endDate: '2026',        purpose: 'lived',  notes: 'Where I lived, just outside Lausanne' },
+  { place: 'Nyon',            country: 'Switzerland',   startDate: '2025',                                purpose: 'travel', notes: 'Day trip with Alina' },
+  { place: 'Geneva',          country: 'Switzerland',   startDate: '2025',                                purpose: 'travel', notes: 'Year approximate (Lausanne years, 2024–2026)' },
+  { place: 'Lauterbrunnen',   country: 'Switzerland',   startDate: '2025',                                purpose: 'travel', notes: 'Year approximate (Lausanne years, 2024–2026)' },
+  { place: 'Interlaken',      country: 'Switzerland',   startDate: '2025',                                purpose: 'travel', notes: 'Year approximate (Lausanne years, 2024–2026)' },
+  { place: 'Lucerne',         country: 'Switzerland',   startDate: '2025',                                purpose: 'travel', notes: 'Year approximate (Lausanne years, 2024–2026)' },
+  { place: 'Rotterdam',       country: 'Netherlands',   startDate: '2022',                                purpose: 'travel', notes: 'Year approximate (Groningen years, 2021–2024)' },
+  { place: 'The Hague',       country: 'Netherlands',   startDate: '2022',                                purpose: 'travel', notes: 'Year approximate (Groningen years, 2021–2024)' },
+  { place: 'Utrecht',         country: 'Netherlands',   startDate: '2022',                                purpose: 'travel', notes: 'Year approximate (Groningen years, 2021–2024)' },
+  { place: 'Princes’ Islands', country: 'Turkey',       startDate: '2023-08',                             purpose: 'travel', notes: 'From Istanbul; the marker is on Büyükada' },
+  { place: 'Versailles',      country: 'France',        startDate: '2024-04',                             purpose: 'travel', notes: 'From Paris' },
+  { place: 'Glyfada',         country: 'Greece',        startDate: '2025-09',                             purpose: 'travel', notes: 'From Athens' },
 ];
 
 // Resolve all entries (add lat/lng/countryCode)
