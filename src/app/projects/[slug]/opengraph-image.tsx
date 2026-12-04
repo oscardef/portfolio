@@ -19,7 +19,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     title: name.trim(),
     subtitle: rest.join(':').trim() || undefined,
     line: project.blurb,
-    picture: project.heroImage?.src,
+    picture: project.heroImage?.card ?? project.heroImage?.src,
     pictureFocus: project.heroImage?.focus,
   });
 }

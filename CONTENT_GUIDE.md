@@ -54,6 +54,7 @@ heroImage:                      # Optional large header image
   src: "/images/projects/slug-hero.png"
   alt: "Description of image"
   focus: "center"               # Optional: the share card keeps the middle of the image (logos, figures) instead of the top left
+  card: "/images/projects/slug-card.png"  # Optional: a square picture for the share card, when no square crop of the image works (labels out to its edges)
 images:                         # Optional inline images
   - src: "/images/projects/slug-fig1.png"
     alt: "Figure 1"

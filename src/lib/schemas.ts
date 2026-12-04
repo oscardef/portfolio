@@ -39,6 +39,9 @@ export const projectSchema = z.object({
       // Which part the square crop on the share card keeps: the top left
       // (screenshots, the default) or the middle (logos, figures)
       focus: z.enum(['left top', 'center']).optional(),
+      // A square picture the share card shows instead, for an image no
+      // square crop suits (a figure with labels out to its edges)
+      card: z.string().optional(),
     })
     .optional(),
   images: z
