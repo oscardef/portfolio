@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Minimize2, Search } from 'lucide-react';
+import { ChevronDown, Minimize2, Minus, Plus, Search } from 'lucide-react';
 import type { GlobeData, GlobePlace } from '@/lib/globe-data';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +26,12 @@ const LEGEND = [
   { label: 'US states', more: ' visited', swatch: 'bg-[var(--globe-state)] ring-1 ring-inset ring-[var(--globe-state-border)]' },
 ];
 
+// The buttons that sit on the globe
+const pillClass =
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-bg/85 px-3.5 py-1.5 text-sm text-text-secondary backdrop-blur transition-colors hover:border-border-hover hover:text-text-primary';
+const roundClass =
+  'flex size-10 items-center justify-center rounded-full lg:size-8 border border-border bg-bg/85 text-text-secondary backdrop-blur transition-colors hover:border-border-hover hover:text-text-primary aria-disabled:opacity-35 aria-disabled:hover:border-border aria-disabled:hover:text-text-secondary';
+
 interface CountryGroup {
   country: string;
   places: GlobePlace[];
@@ -35,10 +41,19 @@ interface CountryGroup {
 export function PlacesSection({ globe }: { globe: GlobeData }) {
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
+  // A US state chosen inside the chosen country
+  const [chosenState, setChosenState] = useState<string | null>(null);
+  // Zooming by hand: the last press of a zoom button, and whether the globe is closer in than the whole world
+  const [zoomStep, setZoomStep] = useState<{ n: number; by: 'in' | 'out' | 'world' } | null>(null);
+  const [zoomedIn, setZoomedIn] = useState(false);
   // Phones start with the countries with the most places; the rest unfold on request
   const [showAll, setShowAll] = useState(false);
-  // The chosen country's frame: the globe flies there and outlines the country
-  const frame = chosen ? (globe.frames[chosen] ?? null) : null;
+  // The chosen state's or country's frame: the globe flies there and outlines it
+  const frame = chosenState
+    ? (globe.stateFrames[chosenState] ?? null)
+    : chosen
+      ? (globe.frames[chosen] ?? null)
+      : null;
   const [near, setNear] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
   const inputId = useId();
@@ -64,32 +79,51 @@ export function PlacesSection({ globe }: { globe: GlobeData }) {
       .sort((a, b) => b.places.length - a.places.length || a.country.localeCompare(b.country));
   }, [globe.places]);
 
+  const chosenGroup = groups.find((g) => g.country === chosen);
+
   // For the globe itself: what to say beside the pointer for each country on
-  // it, and which country in the list a shape belongs to
-  const { labels, countryOf } = useMemo(() => {
+  // it, and which country or state in the list a shape belongs to. States
+  // join in once their country is chosen: from further out they are small,
+  // and the first pick should be the country.
+  const { labels, countryOf, stateOf } = useMemo(() => {
     const labels: Record<string, string> = {};
     const countryOf: Record<string, string> = {};
+    const stateOf: Record<string, { state: string; country: string }> = {};
+    const count = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`;
     for (const g of groups) {
       const id = globe.frames[g.country]?.id;
       if (!id) continue;
-      labels[id] = `${g.country} · ${g.places.length} ${g.places.length === 1 ? 'place' : 'places'}`;
+      labels[id] = `${g.country} · ${count(g.places.length)}`;
       countryOf[id] = g.country;
+      // Only the United States has states, so for any other country this adds nothing
+      if (g.country !== chosen) continue;
+      for (const state of new Set(g.places.flatMap((p) => (p.state ? [p.state] : [])))) {
+        const stateId = globe.stateFrames[state]?.id;
+        if (!stateId) continue;
+        labels[stateId] = `${state} · ${count(g.places.filter((p) => p.state === state).length)}`;
+        stateOf[stateId] = { state, country: g.country };
+      }
     }
-    return { labels, countryOf };
-  }, [groups, globe.frames]);
+    return { labels, countryOf, stateOf };
+  }, [groups, globe.frames, globe.stateFrames, chosen]);
 
   // A country picked on the globe: choose it, which flies in on it exactly as
   // choosing it from the list does. The page itself stays where it is; the
   // country's name and places show on the globe. Picking the country already
-  // chosen keeps it; "Whole world" zooms back out.
+  // chosen keeps it; "Whole world" zooms back out. Inside the United States a
+  // state visited can be picked the same way, and the rest of the country
+  // leads back to the whole of it.
   const pick = useCallback(
     (id: string) => {
-      const country = countryOf[id];
-      if (country) setChosen(country);
+      const state = stateOf[id];
+      const country = state?.country ?? countryOf[id];
+      if (!country) return;
+      setChosen(country);
+      setChosenState(state?.state ?? null);
     },
-    [countryOf]
+    [countryOf, stateOf]
   );
-  const chosenGroup = groups.find((g) => g.country === chosen);
+  const chosenPlaces = chosenGroup?.places.filter((p) => !chosenState || p.state === chosenState) ?? [];
 
   const q = normalise(query.trim());
   const visible = groups
@@ -102,9 +136,23 @@ export function PlacesSection({ globe }: { globe: GlobeData }) {
   // A search always shows everything it finds
   const collapsed = !showAll && !q;
 
-  // Choosing the country already chosen lets go of it
-  const choose = (group: CountryGroup) => setChosen(chosen === group.country ? null : group.country);
-  const zoomOut = () => setChosen(null);
+  // Choosing the country already chosen lets go of it; with one of its states
+  // chosen, it goes back to the whole country first
+  const choose = (group: CountryGroup) => {
+    setChosen(chosen === group.country && !chosenState ? null : group.country);
+    setChosenState(null);
+  };
+  const chooseState = (group: CountryGroup, state: string) => {
+    const again = chosen === group.country && chosenState === state;
+    setChosen(group.country);
+    setChosenState(again ? null : state);
+  };
+  const zoom = (by: 'in' | 'out' | 'world') => setZoomStep((last) => ({ n: (last?.n ?? 0) + 1, by }));
+  const zoomOut = () => {
+    setChosen(null);
+    setChosenState(null);
+    zoom('world');
+  };
 
   return (
     <section id="places" ref={sectionRef} aria-labelledby="places-title" className="section">
@@ -114,8 +162,9 @@ export function PlacesSection({ globe }: { globe: GlobeData }) {
         </h2>
         <p className="mt-4 max-w-[56ch] text-lg text-text-secondary">
           {globe.places.length} places in {groups.length} countries so far, the ones I’ve lived in included
-          {globe.states.length > 0 && `, and ${inWords(globe.states.length)} US states`}. Drag the globe, and
-          pick a country on it or in the list to fly there.
+          {globe.states.length > 0 && `, and ${inWords(globe.states.length)} US states`}. Drag the globe to
+          turn it and pinch or use the buttons to zoom. Pick a country on it or in the list to fly there, then a
+          state inside the United States.
         </p>
 
         <div className="mt-6 grid gap-6 lg:mt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
@@ -142,6 +191,8 @@ export function PlacesSection({ globe }: { globe: GlobeData }) {
                   highlight={frame?.id ?? null}
                   labels={labels}
                   onPick={pick}
+                  zoomStep={zoomStep}
+                  onZoom={setZoomedIn}
                   className="absolute inset-0"
                 />
               )}
@@ -151,22 +202,52 @@ export function PlacesSection({ globe }: { globe: GlobeData }) {
                   aria-live="polite"
                   className="pointer-events-none absolute left-2 top-2 max-w-[min(22rem,85%)] rounded-2xl border border-border bg-bg/85 px-3.5 py-2 backdrop-blur"
                 >
-                  <p className="place-name text-xl leading-tight text-text-primary">{chosenGroup.country}</p>
+                  <p className="place-name text-xl leading-tight text-text-primary">
+                    {chosenState ?? chosenGroup.country}
+                    {chosenState && (
+                      <span className="ml-2 font-sans text-xs font-normal not-italic text-text-muted">{chosenGroup.country}</span>
+                    )}
+                  </p>
                   <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-text-secondary">
-                    {chosenGroup.places.map((p) => p.place).join(', ')}
+                    {chosenPlaces.map((p) => p.place).join(', ')}
                   </p>
                 </div>
               )}
-              {chosen && (
+              {(chosen || zoomedIn) && (
+                <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2">
+                  {chosenGroup && chosenState && (
+                    <button type="button" onClick={() => setChosenState(null)} className={pillClass}>
+                      All of {chosenGroup.country}
+                    </button>
+                  )}
+                  <button type="button" onClick={zoomOut} className={pillClass}>
+                    <Minimize2 size={14} aria-hidden="true" />
+                    Whole world
+                  </button>
+                </div>
+              )}
+              <div className="absolute bottom-3 right-2 flex flex-col gap-1.5 lg:right-0">
                 <button
                   type="button"
-                  onClick={zoomOut}
-                  className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-bg/85 px-3.5 py-1.5 text-sm text-text-secondary backdrop-blur transition-colors hover:border-border-hover hover:text-text-primary"
+                  onClick={() => zoom('in')}
+                  aria-label="Zoom in"
+                  title="Zoom in (or pinch, or scroll with Ctrl or ⌘ held)"
+                  className={roundClass}
                 >
-                  <Minimize2 size={14} aria-hidden="true" />
-                  Whole world
+                  <Plus size={16} aria-hidden="true" />
                 </button>
-              )}
+                <button
+                  type="button"
+                  // Not `disabled`: that would drop the keyboard's focus when the last step out is taken
+                  onClick={() => zoomedIn && zoom('out')}
+                  aria-disabled={!zoomedIn}
+                  aria-label="Zoom out"
+                  title="Zoom out (or pinch, or scroll with Ctrl or ⌘ held)"
+                  className={roundClass}
+                >
+                  <Minus size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
             <ul
               className="mt-1 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-xs text-text-muted sm:gap-x-5 sm:text-sm lg:mt-2"
@@ -245,7 +326,22 @@ export function PlacesSection({ globe }: { globe: GlobeData }) {
                       <ul className="mt-1 space-y-0.5 text-[0.9375rem] leading-relaxed text-text-secondary">
                         {[...new Set(g.places.map((p) => p.state ?? ''))].sort().map((state) => (
                           <li key={state}>
-                            {state && <span className="font-medium text-text-primary">{state}: </span>}
+                            {state && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => chooseState(g, state)}
+                                  aria-pressed={chosen === g.country && chosenState === state}
+                                  className={cn(
+                                    'font-medium text-text-primary transition-colors hover:text-accent-light',
+                                    chosen === g.country && chosenState === state && 'text-accent-light'
+                                  )}
+                                >
+                                  {state}
+                                </button>
+                                {': '}
+                              </>
+                            )}
                             {g.places
                               .filter((p) => (p.state ?? '') === state)
                               .map((p) => p.place)

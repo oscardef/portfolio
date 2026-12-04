@@ -27,7 +27,9 @@ npm run dev
 - The globes use two colours: teal for places lived and the accent for places visited. On the places
   globe the United States is lit as a whole and the states visited are lit again on top: give a US
   entry in `src/data/travel.ts` a `state` and that state lights up (shapes in
-  `src/data/us-states-110m.json`, from Natural Earth).
+  `src/data/us-states-110m.json`, from Natural Earth). Once the United States is chosen, each state
+  visited can be picked on its own. The places globe zooms by pinch, by its buttons, or by the wheel
+  with Ctrl or ⌘ held; a plain scroll still scrolls the page.
 - The menu links scroll to sections of the home page (`src/components/section-links.tsx` makes them work
   on every click and keeps hashes out of the address).
 - A search palette (`/` or Ctrl/Cmd+K, `src/components/command-palette.tsx`) jumps to any section,

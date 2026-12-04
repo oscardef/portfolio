@@ -17,7 +17,8 @@ Each `.mdx` file = one page. The filename becomes the URL slug.
 Projects and experiences with a `chapter` also appear on the home page's route, under that place
 (`src/data/route.ts` lists the places, their notes and photos). A role whose `location` is somewhere
 other than its chapter's place (Securrency in Abu Dhabi, ASML in Veldhoven) is a side trip: add the
-place to `sideTrips` in `route.ts` and the globe makes a detour when that role is in view.
+place to `sideTrips` in `route.ts` and the globe makes a detour while that role is pointed at (on a
+touch screen, while it rests in view).
 
 ---
 
@@ -261,7 +262,7 @@ This queries OpenStreetMap Nominatim (free, no key) and caches results in `src/d
 |-------|----------|--------|
 | `place` | ✓ | City, island, region — whatever you'd call it |
 | `country` | ✓ | Country name |
-| `state` | | US states only — groups the place under its state in the list and lights that state on the globe (spell it as in `src/data/us-states-110m.json`, e.g. `California`; the build fails on a name it doesn't know) |
+| `state` | | US states only — groups the place under its state in the list, lights that state on the globe and lets it be picked on its own (spell it as in `src/data/us-states-110m.json`, e.g. `California`; the build fails on a name it doesn't know) |
 | `startDate` | ✓ | `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` |
 | `endDate` | | Omit for day trips or ongoing stays |
 | `purpose` | ✓ | `lived` · `travel` · `work` · `conference` · `study` |

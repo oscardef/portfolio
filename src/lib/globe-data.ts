@@ -51,6 +51,7 @@ export interface GlobeData {
   trips: GlobeTrip[];
   places: GlobePlace[];
   frames: Record<string, GlobeFrame>; // by country name as written in travel.ts
+  stateFrames: Record<string, GlobeFrame>; // by US state name; the shape's id is `US-<name>`
   moved: number; // km between homes, along the great circles the route draws
   lived: string[]; // country ids
   visited: string[]; // country ids
@@ -163,10 +164,24 @@ export function getGlobeData(): GlobeData {
     if (!stateNames.has(s)) throw new Error(`[globe] "${s}" in travel.ts is not a US state on the map`);
   }
 
+  // Each state visited can be chosen on its own, so it gets a frame like a country's
+  const stateFrames: Record<string, GlobeFrame> = {};
+  for (const shape of feature(statesTopology, statesTopology.objects.states).features) {
+    const name = shape.properties.name;
+    if (!states.includes(name)) continue;
+    const geometry = shape.geometry;
+    const landmasses =
+      geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.type === 'MultiPolygon' ? geometry.coordinates : [];
+    stateFrames[name] = {
+      id: `US-${name}`,
+      ...frame(landmasses, places.filter((p) => p.country === 'USA' && p.state === name)),
+    };
+  }
+
   const moved = stops.slice(1).reduce((sum, s, i) => {
     const a = stops[i];
     return sum + geoDistance([a.lng, a.lat], [s.lng, s.lat]) * EARTH_RADIUS_KM;
   }, 0);
 
-  return { stops, trips, places, frames, moved, lived, visited, states };
+  return { stops, trips, places, frames, stateFrames, moved, lived, visited, states };
 }

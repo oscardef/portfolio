@@ -56,17 +56,32 @@ export interface GlobeProps {
   focus?: { lng: number; lat: number; zoom?: number } | null;
   // Route mode: a side trip (index into data.trips) to fly out to from the place in focus
   detour?: number | null;
-  // Travel mode: a country (by id) to outline as the one chosen
+  // Travel mode: a country or US state (by id) to outline as the one chosen
   highlight?: string | null;
-  // Travel mode: the countries that can be pointed at and picked on the globe
-  // itself (id to the text shown beside the pointer), and what picking one does
+  // Travel mode: the countries and US states that can be pointed at and picked
+  // on the globe itself (id to the text shown beside the pointer), and what
+  // picking one does. A state's id is `US-<name>`; where a state and its
+  // country are both listed, the state is the one picked.
   labels?: Record<string, string>;
   onPick?: (id: string) => void;
+  // Travel mode: a zoom step asked for from outside (the buttons beside the
+  // globe): closer, further, or all the way back to the whole world. `n` only
+  // has to change for the step to be taken again.
+  zoomStep?: { n: number; by: 'in' | 'out' | 'world' } | null;
+  // Travel mode: told whenever the globe goes from the whole world to closer in, or back
+  onZoom?: (zoomedIn: boolean) => void;
   className?: string;
 }
 
 const OVERVIEW: View = { lng: 42, lat: 32, zoom: 1 };
 const TRAVEL: View = { lng: 15, lat: 28, zoom: 1 };
+// How far the travel globe can be zoomed by hand: from the whole world to as
+// close as the smallest country's frame goes
+const ZOOM_MIN = TRAVEL.zoom;
+const ZOOM_MAX = 9;
+// One press of a zoom button
+const ZOOM_STEP = 1.6;
+const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 const LEG_SECONDS_INTRO = 1.1;
 const LEG_SECONDS = 1.8;
 
@@ -185,6 +200,8 @@ export function Globe({
   highlight = null,
   labels,
   onPick,
+  zoomStep = null,
+  onZoom,
   className,
 }: GlobeProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -192,10 +209,10 @@ export function Globe({
   const labelRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
 
-  // The latest labels and pick handler, for the pointer handlers set up once below
-  const picking = useRef({ labels, onPick });
+  // The latest labels and handlers, for the pointer handlers set up once below
+  const picking = useRef({ labels, onPick, onZoom });
   useEffect(() => {
-    picking.current = { labels, onPick };
+    picking.current = { labels, onPick, onZoom };
   });
 
   // Everything the animation loop mutates lives here, outside React state
@@ -216,12 +233,16 @@ export function Globe({
     visible: false,
     reduced: false,
     dragging: false,
+    // Whether the outside was last told the globe is zoomed in
+    zoomedIn: false,
     idleUntil: 0,
     boost: 0,
     palette: null as Palette | null,
     size: { w: 0, h: 0, dpr: 1 },
     props: { mode, active, detour },
     kick: () => {},
+    reportZoom: () => {},
+    zoomTo: (() => {}) as (zoom: number, now?: boolean) => void,
   });
 
   // Main loop and lifecycle
@@ -240,7 +261,12 @@ export function Globe({
     const livedCountries = COUNTRIES.filter((c) => lived.has(String(c.id)));
     const visitedCountries = COUNTRIES.filter((c) => visited.has(String(c.id)) && !lived.has(String(c.id)));
     const visitedStates = STATES.filter((s) => data.states.includes(s.properties.name));
-    const countryById = new Map(COUNTRIES.map((c) => [String(c.id), c]));
+    // Every shape that can be chosen or pointed at: countries by id, states as `US-<name>`
+    const stateById = new Map(STATES.map((s) => [`US-${s.properties.name}`, s]));
+    const shapeById = new Map<string, (typeof COUNTRIES)[number] | (typeof STATES)[number]>([
+      ...COUNTRIES.map((c) => [String(c.id), c] as const),
+      ...stateById,
+    ]);
 
     // The section can enlarge the globe as it scrolls (--globe-boost on an ancestor)
     const readBoost = () => parseFloat(getComputedStyle(wrapper).getPropertyValue('--globe-boost')) || 0;
@@ -355,8 +381,8 @@ export function Globe({
       return { cx, cy, R, projection };
     }
 
-    // The pickable country under a point of the page, if any
-    function countryAt(clientX: number, clientY: number): string | null {
+    // The pickable country or state under a point of the page, if any
+    function shapeAt(clientX: number, clientY: number): string | null {
       const ids = picking.current.labels;
       if (!ids || !e.size.w) return null;
       const rect = canvas.getBoundingClientRect();
@@ -366,12 +392,23 @@ export function Globe({
       if (Math.hypot(x - cx, y - cy) > R) return null;
       const point = projection.invert?.([x, y]);
       if (!point || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return null;
-      for (const id of Object.keys(ids)) {
-        const shape = countryById.get(id);
+      // States first: a state lies inside its country, and is the finer pick
+      const listed = Object.keys(ids);
+      for (const id of [...listed.filter((id) => stateById.has(id)), ...listed.filter((id) => !stateById.has(id))]) {
+        const shape = shapeById.get(id);
         if (shape && geoContains(shape, point)) return id;
       }
       return null;
     }
+
+    // Tell the outside when the globe goes from the whole world to closer in, or back
+    function reportZoom() {
+      const zoomedIn = e.goal.zoom > ZOOM_MIN * 1.05;
+      if (zoomedIn === e.zoomedIn) return;
+      e.zoomedIn = zoomedIn;
+      picking.current.onZoom?.(zoomedIn);
+    }
+    e.reportZoom = reportZoom;
 
     function draw() {
       const { w, h, dpr } = e.size;
@@ -455,7 +492,7 @@ export function Globe({
         }
         // The country chosen from the list: a lighter fill and an outline with a
         // soft glow (two wide faint strokes under a crisp one)
-        const chosen = e.lit.id && e.lit.alpha > 0 ? countryById.get(e.lit.id) : undefined;
+        const chosen = e.lit.id && e.lit.alpha > 0 ? shapeById.get(e.lit.id) : undefined;
         if (chosen) {
           ctx.save();
           ctx.globalAlpha = e.lit.alpha;
@@ -475,7 +512,7 @@ export function Globe({
           ctx.restore();
         }
         // The country under the pointer: a lighter version of the same
-        const pointed = e.hover && !(chosen && e.hover === e.lit.id) ? countryById.get(e.hover) : undefined;
+        const pointed = e.hover && !(chosen && e.hover === e.lit.id) ? shapeById.get(e.hover) : undefined;
         if (pointed) {
           ctx.save();
           ctx.beginPath();
@@ -713,7 +750,7 @@ export function Globe({
       if (e.props.mode !== 'travel' || ev.pointerType !== 'mouse' || dragFrom || hoverFrame) return;
       hoverFrame = requestAnimationFrame(() => {
         hoverFrame = 0;
-        point(countryAt(ev.clientX, ev.clientY), ev);
+        point(shapeAt(ev.clientX, ev.clientY), ev);
       });
     };
     const onEnter = (ev: PointerEvent) => {
@@ -725,12 +762,74 @@ export function Globe({
       e.kick();
     };
 
-    // Dragging spins the globe in travel mode; a click or tap that doesn't move picks a country
+    // Zooming by hand. The goal moves and the camera's spring follows; `now`
+    // skips the spring, for a pinch, which should stay under the fingers.
+    const zoomTo = (zoom: number, now = false) => {
+      const to = clampZoom(zoom);
+      e.goal = { ...e.goal, zoom: to };
+      if (now) {
+        e.view = { ...e.view, zoom: to };
+        e.speed = { ...e.speed, zoom: 0 };
+      }
+      e.idleUntil = performance.now() + 4000;
+      reportZoom();
+      e.kick();
+    };
+    e.zoomTo = zoomTo;
+
+    // The wheel zooms only with Ctrl or ⌘ held, which is also how a trackpad
+    // pinch arrives. A plain scroll with the pointer over the globe still
+    // scrolls the page: the globe stays on screen for most of this section.
+    const onWheel = (ev: WheelEvent) => {
+      if (e.props.mode !== 'travel' || !(ev.ctrlKey || ev.metaKey)) return;
+      ev.preventDefault();
+      const delta = Math.max(-30, Math.min(30, ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY));
+      zoomTo(e.goal.zoom * Math.exp(-delta * 0.012));
+    };
+    // Safari reports a trackpad pinch as gesture events instead
+    let gestureFrom = 1;
+    const onGestureStart = (ev: Event) => {
+      if (e.props.mode !== 'travel') return;
+      ev.preventDefault();
+      gestureFrom = e.goal.zoom;
+    };
+    const onGestureChange = (ev: Event) => {
+      if (e.props.mode !== 'travel') return;
+      ev.preventDefault();
+      // Fingers on the screen are followed as a pinch below
+      if (touches.size === 0) zoomTo(gestureFrom * ((ev as Event & { scale?: number }).scale ?? 1), true);
+    };
+
+    // Dragging spins the globe in travel mode; a click or tap that doesn't move
+    // picks a country; two fingers pinch to zoom
     let dragFrom: { x: number; y: number; view: View } | null = null;
     let dragFrame = 0;
     let dragged = false;
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { span: number; zoom: number } | null = null;
+    const span = () => {
+      const [a, b] = [...touches.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     const onDown = (ev: PointerEvent) => {
       if (e.props.mode !== 'travel') return;
+      if (ev.pointerType === 'touch') {
+        // A first finger starts afresh, whatever an earlier touch left behind
+        if (ev.isPrimary) {
+          touches.clear();
+          pinch = null;
+        }
+        touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (touches.size === 2) {
+          // A second finger turns the drag into a pinch, and nothing is picked when it ends
+          pinch = { span: span(), zoom: e.view.zoom };
+          dragged = true;
+          point(null);
+          canvas.setPointerCapture(ev.pointerId);
+          return;
+        }
+        if (touches.size > 2) return;
+      }
       dragged = false;
       dragFrom = { x: ev.clientX, y: ev.clientY, view: e.view };
       e.dragging = true;
@@ -739,6 +838,11 @@ export function Globe({
       canvas.style.cursor = 'grabbing';
     };
     const onMove = (ev: PointerEvent) => {
+      if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pinch) {
+        if (touches.size === 2 && pinch.span > 0) zoomTo((pinch.zoom * span()) / pinch.span, true);
+        return;
+      }
       if (!dragFrom) return onHover(ev);
       if (!dragged && Math.hypot(ev.clientX - dragFrom.x, ev.clientY - dragFrom.y) < 5) return;
       if (!dragged) point(null);
@@ -759,13 +863,24 @@ export function Globe({
       }
     };
     const onUp = (ev: PointerEvent) => {
+      touches.delete(ev.pointerId);
+      if (pinch) {
+        if (touches.size >= 2) return;
+        pinch = null;
+        // The finger still down carries on as a drag, from where it is now
+        const [rest] = [...touches.values()];
+        if (rest) {
+          dragFrom = { x: rest.x, y: rest.y, view: e.view };
+          return;
+        }
+      }
       if (!dragFrom) return;
       dragFrom = null;
       e.dragging = false;
       e.idleUntil = performance.now() + 4000;
       canvas.style.cursor = e.hover ? 'pointer' : 'grab';
       if (!dragged && ev.type === 'pointerup') {
-        const id = countryAt(ev.clientX, ev.clientY);
+        const id = shapeAt(ev.clientX, ev.clientY);
         if (id) {
           // The globe is about to move under the pointer, so the name beside it goes
           point(null);
@@ -780,6 +895,9 @@ export function Globe({
     canvas.addEventListener('pointercancel', onUp);
     canvas.addEventListener('pointerenter', onEnter);
     canvas.addEventListener('pointerleave', onLeave);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('gesturestart', onGestureStart);
+    canvas.addEventListener('gesturechange', onGestureChange);
 
     resize();
     return () => {
@@ -801,6 +919,9 @@ export function Globe({
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('pointerenter', onEnter);
       canvas.removeEventListener('pointerleave', onLeave);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('gesturestart', onGestureStart);
+      canvas.removeEventListener('gesturechange', onGestureChange);
     };
   }, [data]);
 
@@ -815,8 +936,22 @@ export function Globe({
     else if (mode === 'travel') e.goal = { lng: e.view.lng, lat: TRAVEL.lat, zoom: TRAVEL.zoom };
     else e.goal = viewFor(data, mode, active, detour);
     e.idleUntil = performance.now() + (focus ? 6000 : 0);
+    e.reportZoom();
     e.kick();
   }, [data, mode, active, focus, detour, highlight]);
+
+  // A press of a zoom button beside the globe
+  useEffect(() => {
+    if (!zoomStep) return;
+    const e = engine.current;
+    if (zoomStep.by === 'world') {
+      e.goal = { lng: e.view.lng, lat: TRAVEL.lat, zoom: TRAVEL.zoom };
+      e.reportZoom();
+      e.kick();
+    } else {
+      e.zoomTo(e.goal.zoom * (zoomStep.by === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP));
+    }
+  }, [zoomStep]);
 
   const trip = mode === 'route' && detour !== null ? data.trips[detour] : undefined;
   const stop = mode === 'route' ? data.stops[active] : undefined;
