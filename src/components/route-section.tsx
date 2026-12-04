@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type RefObject } from 'react';
 import { ChevronLeft, ChevronRight, GraduationCap, MapPin } from 'lucide-react';
 import type { JourneyChapter, JourneyItem } from '@/lib/journey';
 import type { GlobeData, GlobeTrip } from '@/lib/globe-data';
@@ -58,12 +58,19 @@ function watchReadingBand(targets: Iterable<Element>, callback: IntersectionObse
 const TRIP_DWELL = 500;
 const TRIP_HOVER = 220;
 
+// A mouse or trackpad. With one, a side trip shows only while its row is
+// pointed at; on a touch screen nothing can point, so resting on the row
+// while scrolling stands in for it.
+const POINTER = '(hover: hover) and (pointer: fine)';
+
 export function RouteSection({ chapters, globe }: { chapters: JourneyChapter[]; globe: GlobeData }) {
   const [active, setActive] = useState(-1);
   const [near, setNear] = useState(false);
-  // A side trip in view (from scrolling) or pointed at (hover/focus)
+  // A side trip in view (from scrolling, touch screens only), pointed at
+  // with the mouse, or reached with the keyboard
   const [scrollTrip, setScrollTrip] = useState<number | null>(null);
   const [hoverTrip, setHoverTrip] = useState<number | null>(null);
+  const [focusTrip, setFocusTrip] = useState<number | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
@@ -71,7 +78,7 @@ export function RouteSection({ chapters, globe }: { chapters: JourneyChapter[]; 
   const introRef = useRef<HTMLDivElement>(null);
   const chapterRefs = useRef<(HTMLElement | null)[]>([]);
 
-  const trip = hoverTrip ?? scrollTrip;
+  const trip = hoverTrip ?? focusTrip ?? scrollTrip;
   const detour = trip !== null && globe.trips[trip]?.from === active ? trip : null;
 
   const cities = new Set(chapters.map((c) => c.place)).size;
@@ -88,10 +95,13 @@ export function RouteSection({ chapters, globe }: { chapters: JourneyChapter[]; 
     return () => observer.disconnect();
   }, []);
 
-  // A side trip shows on the globe when its row rests in the reading band
-  // for a moment; rows scrolled straight past leave the globe alone
+  // On a touch screen a side trip shows on the globe when its row rests in
+  // the reading band for a moment; rows scrolled straight past leave the
+  // globe alone. With a mouse the row has to be pointed at instead, so the
+  // globe is back on the chapter's place as soon as the pointer moves off.
   useEffect(() => {
     const beats = sectionRef.current?.querySelectorAll<HTMLElement>('[data-beat]') ?? [];
+    const pointer = window.matchMedia(POINTER);
     let pending: Element | null = null;
     let timer = 0;
     const cancel = () => {
@@ -106,7 +116,7 @@ export function RouteSection({ chapters, globe }: { chapters: JourneyChapter[]; 
         }
         cancel();
         const trip = (entry.target as HTMLElement).dataset.trip;
-        if (trip === undefined) {
+        if (trip === undefined || pointer.matches) {
           setScrollTrip(null);
         } else {
           pending = entry.target;
@@ -114,7 +124,15 @@ export function RouteSection({ chapters, globe }: { chapters: JourneyChapter[]; 
         }
       }
     });
+    // A mouse plugged in part-way through takes over from the scroll position
+    const onPointer = () => {
+      if (!pointer.matches) return;
+      cancel();
+      setScrollTrip(null);
+    };
+    pointer.addEventListener('change', onPointer);
     return () => {
+      pointer.removeEventListener('change', onPointer);
       cancel();
       stop();
     };
@@ -193,7 +211,15 @@ export function RouteSection({ chapters, globe }: { chapters: JourneyChapter[]; 
   }, []);
 
   return (
-    <section id="route" ref={sectionRef} aria-labelledby="route-title" className="section relative">
+    <section
+      id="route"
+      ref={sectionRef}
+      aria-labelledby="route-title"
+      className="section relative"
+      // Once the mouse moves it decides, not a row the keyboard left in focus
+      // (closing a sheet with Escape hands focus back to the row it opened from)
+      onMouseMove={focusTrip === null ? undefined : () => setFocusTrip(null)}
+    >
       <div className="container-page text-left lg:text-center">
         <h2 id="route-title" className="text-4xl font-semibold tracking-tight sm:text-5xl">
           The route
@@ -259,7 +285,8 @@ export function RouteSection({ chapters, globe }: { chapters: JourneyChapter[]; 
               chapter={chapter}
               last={i === chapters.length - 1}
               trips={globe.trips}
-              onTrip={setHoverTrip}
+              onHoverTrip={setHoverTrip}
+              onFocusTrip={setFocusTrip}
               ref={(el) => {
                 chapterRefs.current[i] = el;
               }}
@@ -328,11 +355,12 @@ interface ChapterProps {
   chapter: JourneyChapter;
   last: boolean;
   trips: GlobeTrip[];
-  onTrip: (trip: number | null) => void;
+  onHoverTrip: (trip: number | null) => void;
+  onFocusTrip: (trip: number | null) => void;
   ref: (el: HTMLElement | null) => void;
 }
 
-function Chapter({ chapter, last, trips, onTrip, ref }: ChapterProps) {
+function Chapter({ chapter, last, trips, onHoverTrip, onFocusTrip, ref }: ChapterProps) {
   const byDate = (a: JourneyItem, b: JourneyItem) => a.sortKey - b.sortKey;
   const studies = chapter.items.filter((i) => typeOf(i) === 'study');
   const roles = chapter.items.filter((i) => typeOf(i) === 'experience').sort(byDate);
@@ -393,7 +421,12 @@ function Chapter({ chapter, last, trips, onTrip, ref }: ChapterProps) {
             const trip = item.place === chapter.place ? -1 : trips.findIndex((t) => t.place === item.place);
             return (
               <li key={item.id} data-beat {...(trip >= 0 ? { 'data-trip': trip } : {})}>
-                <RoleRow item={item} trip={trip >= 0 ? trip : null} onTrip={onTrip} />
+                <RoleRow
+                  item={item}
+                  trip={trip >= 0 ? trip : null}
+                  onHoverTrip={onHoverTrip}
+                  onFocusTrip={onFocusTrip}
+                />
               </li>
             );
           })}
@@ -415,28 +448,37 @@ const rowClass =
 function RoleRow({
   item,
   trip,
-  onTrip,
+  onHoverTrip,
+  onFocusTrip,
 }: {
   item: JourneyItem;
   trip: number | null;
-  onTrip: (trip: number | null) => void;
+  onHoverTrip: (trip: number | null) => void;
+  onFocusTrip: (trip: number | null) => void;
 }) {
   // Pointing at a side trip flies the globe out to it, but only once the
   // pointer has settled: a cursor passing over while scrolling doesn't count
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const show = (delay: number) => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => onTrip(trip), delay);
-  };
-  const hide = () => {
-    window.clearTimeout(timer.current);
-    onTrip(null);
-  };
   const hover =
     trip === null
       ? {}
-      : { onMouseEnter: () => show(TRIP_HOVER), onMouseLeave: hide, onFocus: () => show(0), onBlur: hide };
+      : {
+          onMouseEnter: () => {
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => onHoverTrip(trip), TRIP_HOVER);
+          },
+          onMouseLeave: () => {
+            window.clearTimeout(timer.current);
+            onHoverTrip(null);
+          },
+          // Reaching the row with the keyboard counts as pointing at it. A
+          // click focuses it too, but that is the mouse, which has its own say.
+          onFocus: (e: FocusEvent<HTMLAnchorElement>) => {
+            if (e.currentTarget.matches(':focus-visible')) onFocusTrip(trip);
+          },
+          onBlur: () => onFocusTrip(null),
+        };
   return (
     <Link href={item.href!} scroll={false} className={rowClass} {...hover}>
       <LogoTile item={item} />
