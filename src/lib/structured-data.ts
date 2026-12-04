@@ -10,6 +10,28 @@ import { siteConfig } from './constants';
 export const PERSON_ID = `${siteConfig.url}/#person`;
 export const WEBSITE_ID = `${siteConfig.url}/#website`;
 
+// Who made a picture, as image search shows it beside the picture
+const credit = { creator: { '@id': PERSON_ID }, creditText: siteConfig.name };
+
+/** A picture on this site that Oscar made (a screenshot, a figure, a photo of his work) */
+export function imageObject(src: string, caption?: string) {
+  const url = `${siteConfig.url}${src}`;
+  return {
+    '@type': 'ImageObject',
+    '@id': url,
+    url,
+    contentUrl: url,
+    ...(caption && { caption }),
+    ...credit,
+  };
+}
+
+export const portrait = {
+  ...imageObject('/images/portrait.jpg', 'Oscar de Francesca'),
+  width: 1536,
+  height: 2048,
+};
+
 export const person = {
   '@type': 'Person',
   '@id': PERSON_ID,
@@ -17,7 +39,7 @@ export const person = {
   givenName: 'Oscar',
   familyName: 'de Francesca',
   url: siteConfig.url,
-  image: `${siteConfig.url}/images/portrait.jpg`,
+  image: portrait,
   description: siteConfig.description,
   jobTitle: 'Software Engineer',
   affiliation: {
@@ -37,7 +59,7 @@ export const person = {
       url: 'https://www.rug.nl',
     },
   ],
-  sameAs: [siteConfig.links.github, siteConfig.links.linkedin],
+  sameAs: [siteConfig.links.github, siteConfig.links.linkedin, siteConfig.links.epfl],
   knowsAbout: [
     'Software Engineering',
     'Systems Programming',
@@ -65,6 +87,8 @@ export const website = {
   '@type': 'WebSite',
   '@id': WEBSITE_ID,
   name: siteConfig.name,
+  // The name a search engine may show for the site if it won't use the first
+  alternateName: [siteConfig.url.replace('https://', '')],
   url: siteConfig.url,
   description: siteConfig.description,
   inLanguage: 'en',
@@ -82,6 +106,39 @@ export function breadcrumbs(trail: { name: string; path: string }[]) {
       name: step.name,
       item: `${siteConfig.url}${step.path}`,
     })),
+  };
+}
+
+/**
+ * A page other than the home page: what it is about and, as `image`, the one
+ * picture a search engine should show for it (it otherwise picks for itself).
+ */
+export function webPage({
+  path,
+  name,
+  description,
+  image,
+  mainEntity,
+}: {
+  path: string;
+  name: string;
+  description: string;
+  // An image object, or a reference (`{ '@id': … }`) to one elsewhere in the graph
+  image?: object;
+  mainEntity?: string;
+}) {
+  const url = `${siteConfig.url}${path}`;
+  return {
+    '@type': 'WebPage',
+    '@id': url,
+    url,
+    name,
+    description,
+    inLanguage: 'en',
+    isPartOf: { '@id': WEBSITE_ID },
+    about: { '@id': PERSON_ID },
+    ...(mainEntity && { mainEntity: { '@id': mainEntity } }),
+    ...(image && { primaryImageOfPage: image }),
   };
 }
 

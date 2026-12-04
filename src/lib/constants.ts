@@ -5,10 +5,14 @@ export const siteConfig = {
   description:
     'Oscar de Francesca, software engineer in systems and machine learning: real-time C++ at Bloomberg, language models, and a Master\'s thesis at ETH Zurich.',
   url: 'https://oscar.defrancesca.com',
+  // The first commit of this site
+  published: '2026-02-08',
   email: 'oscar.defrancesca@gmail.com',
   links: {
     github: 'https://github.com/oscardef',
     linkedin: 'https://www.linkedin.com/in/oscardef',
+    // Public directory page; only named to search engines as the same person
+    epfl: 'https://people.epfl.ch/oscar.defrancesca',
     email: 'mailto:oscar.defrancesca@gmail.com',
   },
   keywords: [

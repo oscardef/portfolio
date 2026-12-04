@@ -6,8 +6,13 @@ import { ImageResponse } from 'next/og';
 
 /**
  * The card a link to a project or role shows when it is shared: the title
- * and a line about it on the left, a picture on the right, in the site's
- * colours. Drawn at build time, one per page.
+ * on the left, a picture on the right, in the site's colours. Drawn at build
+ * time, one per page.
+ *
+ * Search engines also show these cards, shrunk to about a sixth of their size
+ * and cropped to the text. So the type is large and there is little of it:
+ * small paragraphs turn to mush at that size, and the page's description
+ * travels with the link anyway.
  */
 
 export const ogSize = { width: 1200, height: 630 };
@@ -32,6 +37,7 @@ export function ogCard({
   subtitle,
   line,
   picture,
+  pictureFocus = 'left top',
   logo,
 }: {
   kind: string;
@@ -40,10 +46,20 @@ export function ogCard({
   line: string;
   // A screenshot or photo for the right-hand side (projects)
   picture?: string;
+  // The part of the picture its square frame keeps
+  pictureFocus?: 'left top' | 'center';
   // A logo, shown on a white tile above the portrait (roles)
   logo?: string;
 }) {
-  const titleSize = title.length <= 14 ? 92 : title.length <= 26 ? 72 : 58;
+  // As large as fits the 600 px column: no word may overflow it, and a title
+  // that almost fits on one line is shrunk a little so that it does
+  const longestWord = Math.max(...title.split(/\s+/).map((word) => word.length));
+  let titleSize = Math.min(
+    title.length <= 14 ? 104 : title.length <= 26 ? 80 : 66,
+    Math.floor(590 / (0.53 * longestWord))
+  );
+  const oneLine = Math.floor(590 / (0.5 * title.length));
+  if (oneLine < titleSize && oneLine >= titleSize * 0.8) titleSize = oneLine;
   return new ImageResponse(
     <div
       style={{
@@ -59,7 +75,7 @@ export function ogCard({
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', width: 600 }}>
-        <div style={{ fontSize: 24, letterSpacing: '0.14em', color: '#b4b8ff' }}>
+        <div style={{ fontSize: 28, letterSpacing: '0.14em', color: '#b4b8ff' }}>
           {kind.toUpperCase()}
         </div>
         <div
@@ -71,29 +87,31 @@ export function ogCard({
             marginTop: 18,
           }}
         >
-          {title}
+          {/* A hyphenated word stays whole ("Fine-Tuning", not "Fine-" and "Tuning") */}
+          {title.replace(/-/g, '\u2011')}
         </div>
         {subtitle && (
-          <div style={{ fontSize: 34, lineHeight: 1.2, marginTop: 14, color: '#eef2f8' }}>
+          <div style={{ fontSize: 42, lineHeight: 1.18, marginTop: 18, color: '#eef2f8' }}>
             {cut(subtitle, 60)}
           </div>
         )}
-        <div style={{ fontSize: 27, lineHeight: 1.35, marginTop: 22, color: '#b0bacb' }}>
-          {cut(line, 120)}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginTop: 40 }}>
+        {/* Only where there is no subtitle to say what the title is */}
+        {!subtitle && (
+          <div style={{ fontSize: 32, lineHeight: 1.32, marginTop: 24, color: '#b0bacb' }}>
+            {cut(line, 110)}
+          </div>
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', marginTop: 44 }}>
           <div
             style={{
-              width: 44,
-              height: 6,
-              borderRadius: 3,
+              width: 48,
+              height: 7,
+              borderRadius: 4,
               background: '#6d72f6',
-              marginRight: 18,
+              marginRight: 20,
             }}
           />
-          <div style={{ fontSize: 24, color: '#8a95a8' }}>
-            Oscar de Francesca · oscar.defrancesca.com
-          </div>
+          <div style={{ fontSize: 30, color: '#b0bacb' }}>Oscar de Francesca</div>
         </div>
       </div>
 
@@ -112,7 +130,7 @@ export function ogCard({
             alt=""
             width={420}
             height={420}
-            style={{ borderRadius: 28, objectFit: 'cover', objectPosition: 'left top' }}
+            style={{ borderRadius: 28, objectFit: 'cover', objectPosition: pictureFocus }}
           />
         </div>
       ) : (

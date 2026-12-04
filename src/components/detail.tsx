@@ -183,6 +183,7 @@ function DetailLayout({
       width={1200}
       height={675}
       priority
+      quality={90}
       sizes={page ? '(max-width: 1088px) 100vw, 1088px' : '(max-width: 800px) 100vw, 800px'}
       className={cn(
         'aspect-[16/9] w-full bg-paper object-cover',

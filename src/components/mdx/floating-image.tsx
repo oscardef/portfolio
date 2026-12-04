@@ -24,6 +24,7 @@ export function FloatingImage({ src, alt, caption, side = 'right', width = 400, 
           alt={alt}
           width={width}
           height={height}
+          quality={90}
           unoptimized={src.endsWith('.gif')}
           className="h-auto w-full rounded-lg border border-border transition-[border-color] hover:border-border-hover"
         />

@@ -53,6 +53,7 @@ links:
 heroImage:                      # Optional large header image
   src: "/images/projects/slug-hero.png"
   alt: "Description of image"
+  focus: "center"               # Optional: the share card keeps the middle of the image (logos, figures) instead of the top left
 images:                         # Optional inline images
   - src: "/images/projects/slug-fig1.png"
     alt: "Figure 1"
@@ -212,7 +213,7 @@ Place all images in `public/images/projects/`:
 
 ```
 public/images/projects/
-├── {slug}-hero.png       # Hero image (1200×600 recommended)
+├── {slug}-hero.png       # Hero image (16:9, 2400 px wide or more: it is shown up to 1088 px wide on 2x screens)
 ├── {slug}-fig1.png       # Inline figures
 └── {slug}-screenshot.png # Screenshots
 ```

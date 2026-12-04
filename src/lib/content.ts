@@ -106,6 +106,28 @@ export async function getProjectBySlug(
   return { frontmatter, content, headings: headingsOf(rawContent), minutes: minutesOf(rawContent) };
 }
 
+/**
+ * Every picture a project's page shows, the hero first, with its alt text:
+ * for the sitemap and for structured data, so image search can find them all.
+ */
+export function getProjectImages(slug: string): { src: string; alt: string }[] {
+  const filePath = path.join(PROJECTS_DIR, `${slug}.mdx`);
+  if (!fs.existsSync(filePath)) return [];
+  const { data, content } = readMDXFile(filePath);
+  const { heroImage } = projectSchema.parse(data);
+
+  const found = new Map<string, string>();
+  if (heroImage) found.set(heroImage.src, heroImage.alt);
+  // Markdown images, then the write-up's own components (src and alt as attributes)
+  for (const [, alt, src] of content.matchAll(/!\[([^\]]*)\]\((\/images\/[^)\s]+)\)/g)) {
+    if (!found.has(src)) found.set(src, alt);
+  }
+  for (const [tag, src] of content.matchAll(/<\w+Image\b[^>]*?\bsrc="(\/images\/[^"]+)"[^>]*>/g)) {
+    if (!found.has(src)) found.set(src, /\balt="([^"]*)"/.exec(tag)?.[1] ?? '');
+  }
+  return [...found].map(([src, alt]) => ({ src, alt }));
+}
+
 export async function getProjectSlugs(): Promise<string[]> {
   if (!fs.existsSync(PROJECTS_DIR)) return [];
   return fs

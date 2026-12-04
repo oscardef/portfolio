@@ -1,4 +1,4 @@
-import { getAllExperiences, getAllProjects } from '@/lib/content';
+import { getAllExperiences, getAllProjects, getProjectImages } from '@/lib/content';
 import { siteConfig } from '@/lib/constants';
 import type { MetadataRoute } from 'next';
 
@@ -12,10 +12,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: siteConfig.url, lastModified: new Date(), images: [url('/images/portrait.jpg')] },
     { url: url('/projects') },
     { url: url('/experience') },
-    ...projects.map((p) => ({
-      url: url(`/projects/${p.slug}`),
-      ...(p.heroImage && { images: [url(p.heroImage.src)] }),
-    })),
+    ...projects.map((p) => {
+      // The hero and every picture in the write-up
+      const images = getProjectImages(p.slug).map((image) => url(image.src));
+      return { url: url(`/projects/${p.slug}`), ...(images.length > 0 && { images }) };
+    }),
     ...experiences.map((e) => ({ url: url(`/experience/${e.slug}`) })),
   ];
 }

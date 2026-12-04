@@ -58,7 +58,8 @@ const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC'
 
 function monthYear(date: string): { month: string; year: number } {
   const d = new Date(`${date.length === 7 ? `${date}-01` : date}T00:00:00Z`);
-  return { month: MONTH.format(d), year: d.getUTCFullYear() };
+  // en-GB gives "Sept"; every other month is three letters
+  return { month: MONTH.format(d).replace('Sept', 'Sep'), year: d.getUTCFullYear() };
 }
 
 // "Feb–Sep 2023", or "Apr 2023 – Jul 2024" across years

@@ -28,16 +28,16 @@ export default function Image() {
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 620 }}>
-          <div style={{ fontSize: 88, fontWeight: 600, lineHeight: 0.98, letterSpacing: '-0.035em' }}>
+          <div style={{ fontSize: 96, fontWeight: 600, lineHeight: 0.98, letterSpacing: '-0.035em' }}>
             Oscar de Francesca
           </div>
-          <div style={{ fontSize: 31, lineHeight: 1.32, marginTop: 30, color: '#b0bacb' }}>
+          <div style={{ fontSize: 34, lineHeight: 1.3, marginTop: 30, color: '#b0bacb' }}>
             Software engineer, Swedish and American, born in Bangkok and raised across Asia, the Middle East
             and Europe.
           </div>
           <div style={{ display: 'flex', alignItems: 'center', marginTop: 44 }}>
-            <div style={{ width: 44, height: 6, borderRadius: 3, background: ACCENT, marginRight: 18 }} />
-            <div style={{ fontSize: 24, color: '#8a95a8' }}>oscar.defrancesca.com</div>
+            <div style={{ width: 48, height: 7, borderRadius: 4, background: ACCENT, marginRight: 20 }} />
+            <div style={{ fontSize: 30, color: '#b0bacb' }}>oscar.defrancesca.com</div>
           </div>
         </div>
         <div

@@ -3,6 +3,9 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   images: {
     formats: ['image/avif', 'image/webp'],
+    // 75 for cards and photos; 90 for the portrait, screenshots and figures, where
+    // text and thin lines smear at 75
+    qualities: [75, 90],
   },
   // Sensible defaults for every response; Vercel adds HSTS itself
   async headers() {

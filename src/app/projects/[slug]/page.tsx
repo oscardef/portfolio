@@ -2,13 +2,13 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
-import { getProjectBySlug, getProjectSlugs } from '@/lib/content';
+import { getProjectBySlug, getProjectImages, getProjectSlugs } from '@/lib/content';
 import { AuthorStrip, ProjectDetail } from '@/components/detail';
-import { pageMetadata } from '@/lib/metadata';
+import { pageMetadata, searchDescription } from '@/lib/metadata';
 import { ShareButton } from '@/components/share-button';
 import { JsonLd } from '@/components/json-ld';
 import { siteConfig } from '@/lib/constants';
-import { PERSON_ID, WEBSITE_ID, breadcrumbs, graph } from '@/lib/structured-data';
+import { PERSON_ID, WEBSITE_ID, breadcrumbs, graph, imageObject, webPage } from '@/lib/structured-data';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -20,6 +20,9 @@ export async function generateStaticParams() {
   return (await getProjectSlugs()).map((slug) => ({ slug }));
 }
 
+const describe = (project: { blurb: string; summary: string }) =>
+  searchDescription(project.blurb, project.summary, 'A project by Oscar de Francesca.');
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const data = await getProjectBySlug(slug);
@@ -28,7 +31,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { frontmatter } = data;
   return pageMetadata({
     title: frontmatter.title,
-    description: `${frontmatter.summary} A project by Oscar de Francesca.`,
+    description: describe(frontmatter),
     path: `/projects/${slug}`,
     type: 'article',
     published: frontmatter.date,
@@ -42,6 +45,8 @@ export default async function ProjectPage({ params }: PageProps) {
   if (!data) notFound();
   const { frontmatter } = data;
   const url = `${siteConfig.url}/projects/${slug}`;
+  // The hero first: it is the picture search engines are asked to show for this page
+  const images = getProjectImages(slug).map((image) => imageObject(image.src, image.alt));
 
   return (
     <div className="container-page pb-20 pt-24 md:pb-24 md:pt-28">
@@ -51,13 +56,20 @@ export default async function ProjectPage({ params }: PageProps) {
             { name: 'Projects', path: '/projects' },
             { name: frontmatter.title, path: `/projects/${slug}` },
           ]),
+          webPage({
+            path: `/projects/${slug}`,
+            name: frontmatter.title,
+            description: describe(frontmatter),
+            mainEntity: `${url}#project`,
+            image: images[0] && { '@id': images[0]['@id'] },
+          }),
           {
             '@type': 'CreativeWork',
             '@id': `${url}#project`,
             name: frontmatter.title,
             description: frontmatter.summary,
             url,
-            ...(frontmatter.heroImage && { image: `${siteConfig.url}${frontmatter.heroImage.src}` }),
+            ...(images.length > 0 && { image: images }),
             dateCreated: frontmatter.date,
             creator: { '@id': PERSON_ID },
             keywords: [...frontmatter.tags, ...frontmatter.stack].join(', '),

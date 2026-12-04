@@ -9,6 +9,27 @@ import { siteConfig } from './constants';
  * Pages with their own opengraph-image file get that picture; the rest pass
  * `image` or fall back to the site's card.
  */
+/**
+ * A description short enough for a search result to show whole (about 155
+ * characters): the text if it fits, else its opening sentences, else cut at a word.
+ */
+export function clip(text: string, max = 155): string {
+  if (text.length <= max) return text;
+  const sentences = text.slice(0, max + 1).match(/^[\s\S]*[.!?](?=\s)/)?.[0];
+  if (sentences && sentences.length >= 80) return sentences;
+  return `${text.slice(0, text.lastIndexOf(' ', max - 1)).replace(/[,;:]$/, '')}…`;
+}
+
+/**
+ * The description of a project or role page: its one-line blurb where that
+ * says enough, otherwise the opening of its summary, and a closing phrase
+ * naming Oscar where there is room for it.
+ */
+export function searchDescription(blurb: string, summary: string, closing: string): string {
+  const text = clip(blurb.length >= 60 ? blurb : summary);
+  return text.length + closing.length + 1 <= 158 ? `${text} ${closing}` : text;
+}
+
 export function pageMetadata({
   title,
   description,

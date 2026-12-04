@@ -27,6 +27,7 @@ export const mdxComponents: MDXComponents = {
         alt={props.alt || ''}
         width={800}
         height={500}
+        quality={90}
         unoptimized={props.src?.endsWith('.gif')}
         className="my-4 h-auto w-full rounded-lg border border-border"
       />

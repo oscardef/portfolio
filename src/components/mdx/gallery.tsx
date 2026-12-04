@@ -20,6 +20,7 @@ export function GalleryImage({
             alt={alt}
             width={800}
             height={500}
+            quality={90}
             className="h-auto w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           />
         </Zoomable>

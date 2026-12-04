@@ -13,7 +13,7 @@ import { getExperienceItems, getJourney, getProjectItems } from '@/lib/journey';
 import { getGlobeData } from '@/lib/globe-data';
 import { siteConfig } from '@/lib/constants';
 import { JsonLd } from '@/components/json-ld';
-import { WEBSITE_ID, graph, person } from '@/lib/structured-data';
+import { WEBSITE_ID, graph, person, portrait } from '@/lib/structured-data';
 
 // The logos under the hero
 const organizations: Org[] = [
@@ -112,6 +112,11 @@ export default async function HomePage() {
           name: siteConfig.title,
           inLanguage: 'en',
           isPartOf: { '@id': WEBSITE_ID },
+          // Rebuilt with every change, so the build date is the date it last changed
+          dateCreated: siteConfig.published,
+          dateModified: new Date().toISOString(),
+          // The picture to show for this page in search results
+          primaryImageOfPage: { '@id': portrait['@id'] },
           mainEntity: person,
         })}
       />
@@ -179,6 +184,7 @@ export default async function HomePage() {
                 src="/images/portrait.jpg"
                 alt="Oscar de Francesca"
                 fill
+                quality={90}
                 priority
                 sizes="(max-width: 1280px) 22rem, 26rem"
                 className="object-cover"

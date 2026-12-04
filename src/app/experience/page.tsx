@@ -8,7 +8,7 @@ import { breadcrumbs, graph } from '@/lib/structured-data';
 export const metadata: Metadata = pageMetadata({
   title: 'Experience',
   description:
-    'Oscar de Francesca’s experience: software engineering at Bloomberg and ASML, research at ETH Zurich, data science, teaching, and degrees from EPFL and the University of Groningen.',
+    'Oscar de Francesca’s experience: software engineering at Bloomberg and ASML, research at ETH Zurich, and degrees from EPFL and the University of Groningen.',
   path: '/experience',
 });
 

@@ -79,6 +79,7 @@ export function Zoomable({
                 alt={alt}
                 fill
                 sizes="100vw"
+                quality={90}
                 loading="eager"
                 unoptimized={src.endsWith('.gif')}
                 onLoad={() => setLoaded(true)}
