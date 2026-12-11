@@ -11,7 +11,15 @@ export const PERSON_ID = `${siteConfig.url}/#person`;
 export const WEBSITE_ID = `${siteConfig.url}/#website`;
 
 // Who made a picture, as image search shows it beside the picture
-const credit = { creator: { '@id': PERSON_ID }, creditText: siteConfig.name };
+// and the terms: all rights reserved, ask through the contact section to reuse one
+const CONTACT_URL = `${siteConfig.url}/#contact`;
+const credit = {
+  creator: { '@id': PERSON_ID },
+  creditText: siteConfig.name,
+  copyrightNotice: `© ${siteConfig.name}. All rights reserved.`,
+  license: CONTACT_URL,
+  acquireLicensePage: CONTACT_URL,
+};
 
 /** A picture on this site that Oscar made (a screenshot, a figure, a photo of his work) */
 export function imageObject(src: string, caption?: string) {
